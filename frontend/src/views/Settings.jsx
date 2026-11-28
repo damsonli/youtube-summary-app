@@ -3,9 +3,11 @@ import { api, storage } from '../api.js'
 import { Field, Notice, PageHeader, Section } from '../components/ui.jsx'
 import { clock, prettyZone, when } from '../format.js'
 
-const NUMERIC = new Set(['ollama_num_ctx', 'transcript_max_chars', 'max_ai_summaries_per_channel', 'smtp_port'])
+const NUMERIC = new Set(['ollama_num_ctx', 'openai_max_tokens', 'claude_max_tokens', 'transcript_max_chars',
+  'max_ai_summaries_per_channel', 'smtp_port'])
 const AI_KEYS = ['llm_service', 'ollama_host', 'ollama_model', 'ollama_num_ctx', 'openai_base_url', 'openai_model',
-  'anthropic_base_url', 'claude_model', 'claude_effort']
+  'openai_max_tokens', 'anthropic_base_url', 'claude_model', 'claude_effort', 'claude_max_tokens']
+const PROMPT_KEYS = ['summary_system_prompt', 'summary_instructions']
 const DIGEST_KEYS = ['schedule_times', 'timezone', 'max_ai_summaries_per_channel', 'transcript_max_chars']
 const SMTP_KEYS = ['smtp_server', 'smtp_port', 'smtp_security', 'email_user', 'from_email', 'app_url']
 
@@ -591,9 +593,14 @@ export default function Settings() {
                   >
                     <input className="field" value={draft.openai_base_url} onChange={set('openai_base_url')} placeholder="https://api.openai.com/v1" spellCheck="false" />
                   </Field>
-                  <Field label="Model" help="The model name as that service spells it, e.g. gpt-4o-mini." {...meta('openai_model')}>
-                    <input className="field" value={draft.openai_model} onChange={set('openai_model')} spellCheck="false" />
-                  </Field>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Model" help="The model name as that service spells it, e.g. gpt-4o-mini." {...meta('openai_model')}>
+                      <input className="field" value={draft.openai_model} onChange={set('openai_model')} spellCheck="false" />
+                    </Field>
+                    <Field label="Max output tokens" help="Upper limit for one summary. Reasoning models count their thinking here too." {...meta('openai_max_tokens')}>
+                      <input className="field" type="number" min="256" step="256" value={draft.openai_max_tokens} onChange={set('openai_max_tokens')} />
+                    </Field>
+                  </div>
                   <KeyLine set={secrets.openai_api_key} envName="OPENAI_API_KEY" optional={Boolean(draft.openai_base_url)} />
                   <TestButton body={{ provider: 'openai', base_url: draft.openai_base_url, model: draft.openai_model }} />
                 </ProviderBlock>
@@ -616,11 +623,37 @@ export default function Settings() {
                         {['low', 'medium', 'high', 'xhigh', 'max'].map((v) => <option key={v} value={v}>{v}</option>)}
                       </select>
                     </Field>
+                    <Field label="Max output tokens" help="Upper limit for one summary, including thinking. A summary that hits it is marked as cut off." {...meta('claude_max_tokens')}>
+                      <input className="field" type="number" min="256" step="256" value={draft.claude_max_tokens} onChange={set('claude_max_tokens')} />
+                    </Field>
                   </div>
                   <KeyLine set={secrets.anthropic_api_key} envName="ANTHROPIC_API_KEY" optional={Boolean(draft.anthropic_base_url)} />
                   <TestButton body={{ provider: 'claude', base_url: draft.anthropic_base_url, model: draft.claude_model }} />
                 </ProviderBlock>
               </>
+            )}
+          </SettingsForm>
+        </Section>
+
+        <Section
+          id="prompt"
+          title="Summary prompt"
+          intro="What every provider is told when writing a summary, on the Summarize page and in the daily email. Clear a box and save to go back to the built-in text."
+        >
+          <SettingsForm key={formKey(PROMPT_KEYS)} settings={settings} keys={PROMPT_KEYS} onSaved={onSaved('prompt')} saved={savedSection === 'prompt'}>
+            {({ draft, set, meta }) => (
+              <div className="space-y-5">
+                <Field label="System prompt" help="The role and ground rules." {...meta('summary_system_prompt')}>
+                  <textarea className="field h-36 text-sm" value={draft.summary_system_prompt} onChange={set('summary_system_prompt')} />
+                </Field>
+                <Field
+                  label="Instructions"
+                  help="Sent after the video’s title, channel, duration, description and transcript. {source} is replaced with “the transcript (primary source) and metadata”, or “the title and description only” when there is no transcript."
+                  {...meta('summary_instructions')}
+                >
+                  <textarea className="field h-64 font-mono text-xs" value={draft.summary_instructions} onChange={set('summary_instructions')} spellCheck="false" />
+                </Field>
+              </div>
             )}
           </SettingsForm>
         </Section>

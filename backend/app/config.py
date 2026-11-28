@@ -15,13 +15,35 @@ Provider = Literal["ollama", "openai", "claude"]
 # Fields the Settings page may change (stored in the database, overriding the environment).
 EDITABLE = frozenset({
     "llm_service", "ollama_host", "ollama_model", "ollama_num_ctx",
-    "openai_base_url", "openai_model", "anthropic_base_url", "claude_model", "claude_effort",
+    "openai_base_url", "openai_model", "openai_max_tokens",
+    "anthropic_base_url", "claude_model", "claude_effort", "claude_max_tokens",
+    "summary_system_prompt", "summary_instructions",
     "transcript_max_chars", "max_ai_summaries_per_channel",
     "smtp_server", "smtp_port", "smtp_security", "email_user", "from_email", "app_url",
     "timezone", "schedule_times", "cookies_source",
 })
 # Never editable from the UI and never returned by the API; only whether they are set.
 SECRETS = ("openai_api_key", "anthropic_api_key", "email_password")
+
+# Default summary prompt. Leaving SUMMARY_SYSTEM_PROMPT / SUMMARY_INSTRUCTIONS empty restores these.
+DEFAULT_SYSTEM_PROMPT = (
+    "You summarize YouTube videos for a busy reader. Write in clear, plain English "
+    "using GitHub-flavored markdown. Be concrete: name the actual claims, numbers, tools "
+    "and steps from the video rather than describing it in general terms. If only the "
+    "title and description are available, say so briefly and keep the summary short. "
+    "Never invent details that are not in the provided material."
+)
+# Sent after the video's title, channel, duration, description and transcript.
+# {source} becomes "the transcript (primary source) and metadata" or "the title and description only".
+DEFAULT_INSTRUCTIONS = (
+    "Summarize this video from {source}. Use exactly these sections:\n\n"
+    "## Summary\nTwo or three sentences on what the video covers and its main conclusion.\n\n"
+    "## Key points\n3–7 bullets with the substantive points, in the order they appear.\n\n"
+    "## Takeaways\n1–4 bullets: what a viewer should remember or do.\n\n"
+    "## Worth watching if\nOne sentence on who would get the most out of it.\n\n"
+    "Stay under 400 words."
+)
+PROMPT_MAX_CHARS = 20_000
 
 
 class Settings(BaseSettings):
@@ -36,13 +58,17 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     openai_base_url: str | None = None  # any OpenAI-compatible server, e.g. http://host:1234/v1
     openai_model: str = "gpt-4o-mini"
+    openai_max_tokens: int = Field(default=4096, ge=256, le=200_000)  # max_completion_tokens per summary
     anthropic_api_key: str | None = Field(
         default=None, validation_alias=AliasChoices("ANTHROPIC_API_KEY", "CLAUDE_API_KEY")
     )
     anthropic_base_url: str | None = None  # any Anthropic-compatible server or proxy
     claude_model: str = "claude-haiku-5-5"
     claude_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    claude_max_tokens: int = Field(default=8000, ge=256, le=200_000)  # max_tokens per summary, incl. thinking
     llm_timeout_seconds: float = 300
+    summary_system_prompt: str = Field(default=DEFAULT_SYSTEM_PROMPT, max_length=PROMPT_MAX_CHARS)
+    summary_instructions: str = Field(default=DEFAULT_INSTRUCTIONS, max_length=PROMPT_MAX_CHARS)
 
     # YouTube
     transcript_max_chars: int = Field(default=20000, ge=1000, le=200_000)
@@ -85,6 +111,13 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             v = v.strip()
             return v or None
+        return v
+
+    @field_validator("summary_system_prompt", "summary_instructions", mode="before")
+    @classmethod
+    def _blank_prompt_is_default(cls, v, info):
+        if isinstance(v, str) and not v.strip():
+            return DEFAULT_SYSTEM_PROMPT if info.field_name == "summary_system_prompt" else DEFAULT_INSTRUCTIONS
         return v
 
     @field_validator("openai_base_url", "anthropic_base_url", "ollama_host", "app_url")
