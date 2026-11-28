@@ -38,8 +38,9 @@ See `.env.example` for every option. The important ones:
 |---|---|
 | `LLM_SERVICE` | `ollama`, `openai` or `claude`: the default provider |
 | `OLLAMA_HOST`, `OLLAMA_MODEL`, `OLLAMA_NUM_CTX` | Ollama server, model (must be pulled) and context size |
-| `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | OpenAI, or any OpenAI-compatible server (see below) |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `CLAUDE_MODEL`, `CLAUDE_EFFORT` | Claude (default `claude-haiku-5-5`, effort `low`), or an Anthropic-compatible gateway |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_MAX_TOKENS` | OpenAI, or any OpenAI-compatible server (see below); max output tokens per summary (default 4096) |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `CLAUDE_MODEL`, `CLAUDE_EFFORT`, `CLAUDE_MAX_TOKENS` | Claude (default `claude-haiku-5-5`, effort `low`, 8000 max tokens), or an Anthropic-compatible gateway |
+| `SUMMARY_SYSTEM_PROMPT`, `SUMMARY_INSTRUCTIONS` | The summary prompt for every provider (empty = built-in). In the instructions, `{source}` names what the summary is based on. Easiest to edit on the Settings page. |
 | `SMTP_SERVER`, `SMTP_PORT`, `SMTP_SECURITY` | `starttls` for port 587, `ssl` for 465 |
 | `EMAIL_USER`, `EMAIL_PASSWORD`, `FROM_EMAIL` | SMTP login; for Gmail use an App Password |
 | `TIMEZONE`, `SCHEDULE_TIMES` | e.g. `America/New_York` and `07:30,18:00` (local times; DST-safe) |

@@ -154,6 +154,38 @@ async def test_compatible_server_checks(fake, make):
     assert r["status"] == "ok" and "can't list models" in r["detail"]
 
 
+# ---- summary prompt & token limits -------------------------------------------
+async def test_prompt_and_token_limits_reach_the_provider():
+    s = runtime.build({"summary_system_prompt": "Be brief.", "summary_instructions": "Summarize from {source}. {x}",
+                       "claude_max_tokens": 1234})
+    p = ClaudeProvider(s)
+    assert p.max_tokens == 1234
+    sent = {}
+
+    async def complete(system, prompt):
+        sent.update(system=system, prompt=prompt)
+        return "ok"
+
+    p.complete = complete
+    p._client = object()  # configured, but never called
+    await p.summarize({"title": "T", "transcript": "words"})
+    assert sent["system"] == "Be brief."
+    assert sent["prompt"].endswith("Summarize from the transcript (primary source) and metadata. {x}")
+    assert "<transcript>\nwords\n</transcript>" in sent["prompt"]
+
+
+def test_prompt_defaults():
+    from app.config import DEFAULT_INSTRUCTIONS, DEFAULT_SYSTEM_PROMPT
+    s = runtime.build({"summary_system_prompt": "  ", "summary_instructions": ""})
+    assert (s.summary_system_prompt, s.summary_instructions) == (DEFAULT_SYSTEM_PROMPT, DEFAULT_INSTRUCTIONS)
+    d = Settings()
+    assert (d.openai_max_tokens, d.claude_max_tokens) == (4096, 8000)
+    assert OpenAIProvider(d).max_tokens == 4096
+    with pytest.raises(runtime.SettingsError) as e:
+        runtime.build({"claude_max_tokens": 10})
+    assert "claude_max_tokens" in e.value.fields
+
+
 # ---- email counts ------------------------------------------------------------
 def test_channel_notes():
     base = {"videos": [], "since": "Thu, Oct 30, 9:00 AM"}

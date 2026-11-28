@@ -17,6 +17,7 @@ class OllamaProvider(LLMProvider):
     base_url = None
 
     def __init__(self, s: Settings):
+        super().__init__(s)
         self.model, self.host, self.num_ctx = s.ollama_model, s.ollama_host, s.ollama_num_ctx
         self._client = ollama.AsyncClient(host=self.host, timeout=s.llm_timeout_seconds)
 
@@ -81,7 +82,8 @@ class OpenAIProvider(LLMProvider):
     name = "openai"
 
     def __init__(self, s: Settings):
-        self.model, self.base_url = s.openai_model, s.openai_base_url
+        super().__init__(s)
+        self.model, self.base_url, self.max_tokens = s.openai_model, s.openai_base_url, s.openai_max_tokens
         key = s.openai_api_key or (_NO_KEY if self.base_url else None)
         self._client = (openai.AsyncOpenAI(api_key=key, base_url=self.base_url, timeout=s.llm_timeout_seconds)
                         if key else None)
@@ -98,7 +100,7 @@ class OpenAIProvider(LLMProvider):
             r = await self._client.chat.completions.create(
                 model=self.model,
                 messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-                max_completion_tokens=4096,
+                max_completion_tokens=self.max_tokens,
             )
         except openai.APIStatusError as e:
             raise LLMError(f"{self.label} error {e.status_code}: {e.message}") from e
@@ -118,7 +120,9 @@ class ClaudeProvider(LLMProvider):
     name = "claude"
 
     def __init__(self, s: Settings):
+        super().__init__(s)
         self.model, self.effort, self.base_url = s.claude_model, s.claude_effort, s.anthropic_base_url
+        self.max_tokens = s.claude_max_tokens
         key = s.anthropic_api_key or (_NO_KEY if self.base_url else None)
         self._client = (anthropic.AsyncAnthropic(api_key=key, base_url=self.base_url, timeout=s.llm_timeout_seconds)
                         if key else None)
@@ -134,7 +138,7 @@ class ClaudeProvider(LLMProvider):
         try:
             msg = await self._client.messages.create(
                 model=self.model,
-                max_tokens=8000,
+                max_tokens=self.max_tokens,
                 system=system,
                 messages=[{"role": "user", "content": prompt}],
                 output_config={"effort": self.effort},
